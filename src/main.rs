@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;*/
 
+pub mod codegen;
 pub mod environment;
 pub mod interpreter;
 pub mod ir;
@@ -24,9 +25,11 @@ use crate::parser::parse;
 
 /// Pequeno driver para executar um programa R-Python de um arquivo.
 /// Uso: `cargo run -- <caminho_para_arquivo.rpy>`
+/// Com `--tac` antes do caminho, imprime o código de três endereços em vez de executar.
 /// Se nenhum arquivo for passado, executa um programa de demonstração.
 fn main() {
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args().skip(1).peekable();
+    let gerar_tac = args.next_if(|arg| arg == "--tac").is_some();
     let source = if let Some(path) = args.next() {
         std::fs::read_to_string(&path).unwrap_or_else(|e| {
             eprintln!("Erro ao ler {}: {}", path, e);
@@ -47,6 +50,20 @@ fn main() {
 
     if !rest.trim().is_empty() {
         eprintln!("Aviso: código não consumido: '{}'", rest);
+    }
+
+    if gerar_tac {
+        if !rest.trim().is_empty() {
+            std::process::exit(1);
+        }
+        match codegen::gerar(&stmts) {
+            Ok(tac) => print!("{}", tac),
+            Err(e) => {
+                eprintln!("Erro ao gerar TAC: {}", e);
+                std::process::exit(1);
+            }
+        }
+        return;
     }
 
     let env = Environment::new();
